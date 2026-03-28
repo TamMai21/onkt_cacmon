@@ -1,0 +1,20 @@
+[
+  {
+    "quiz_id": "quiz-resource-1",
+    "name": "Resource Java Quiz",
+    "score": 5,
+    "questions": [
+      {
+        "question_id": "rq1",
+        "text": "Tu khoa khai bao lop trong Java la gi?",
+        "options": ["class", "new", "import"],
+        "correct_answer": "class"
+      }
+    ],
+    "category": {
+      "category_id": "rc1",
+      "name": "Java Basics"
+    }
+  }
+]
+
