@@ -1,164 +1,107 @@
 package main;
 
-import entity.Category;
-import entity.Question;
-import entity.Quiz;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonObject;
-import util.Util;
+import org.neo4j.driver.AuthTokens;
+import org.neo4j.driver.Driver;
+import org.neo4j.driver.GraphDatabase;
 
-import java.nio.file.Path;
-import java.util.ArrayList;
+import dao.OrderDAO;
+import entity.Product;
+import entity.Supplier;
+
 import java.util.List;
 
 public class Main {
-    private static class TestResults {
-        JsonObject categoryJson;
-        JsonObject questionJson;
-        JsonObject quizJson;
-        Category categoryFromJson;
-        Question questionFromJson;
-        Quiz quizFromJson;
-        JsonArray quizArray;
-        List<Quiz> listFromArray;
-        boolean questionAdded;
-        int beforeQuestionCount;
-        int afterQuestionCount;
-    }
+    private static final String URI = "neo4j://127.0.0.1:7687";
+    private static final String USER = "neo4j";
+    private static final String PASSWORD = "12345678";
 
     public static void main(String[] args) {
-        Path dataFile = Path.of("data", "quizzes.json");
+        try (Driver driver = GraphDatabase.driver(URI, AuthTokens.basic(USER, PASSWORD))) {
+            OrderDAO dao = new OrderDAO(driver);
 
-        try {
-            // Đọc danh sách quiz từ file
-            List<Quiz> quizzes = Util.readQuizFromFile(dataFile);
-            if (quizzes.isEmpty()) {
-                System.out.println("Khong co du lieu trong file: " + dataFile.toAbsolutePath());
-                return;
+            System.out.println("=== TEST ORDERDAO ===\n");
+
+            // a) Test Range Index và listProductsBySupplier
+            System.out.println("--- Test a) Range Index và List Products By Supplier ---");
+            dao.createRangeIndexOnSupplierCompanyName();
+
+            String testCompanyName = "Pavlova Ltd.";
+            System.out.println("\nLấy sản phẩm của công ty '" + testCompanyName + "' (Trang 1, Kích thước 5):");
+            List<Product> products = dao.listProductsBySupplier(testCompanyName, 1, 5);
+            if (products.isEmpty()) {
+                System.out.println(" -> Không tìm thấy sản phẩm nào.");
+            } else {
+                products.forEach(
+                        p -> System.out.println(" - ID: " + p.getProductID() + " | Tên: " + p.getProductName() +
+                                " | Giá: " + p.getUnitPrice() + " | Kho: " + p.getUnitsInStock()));
             }
 
-            // Test các hàm convert
-            TestResults results = testConversionMethods(quizzes);
+            // Test phân trang
+            System.out.println("\nTest Phân trang - Trang 2, Kích thước 3:");
+            List<Product> productsPage2 = dao.listProductsBySupplier(testCompanyName, 2, 3);
+            productsPage2
+                    .forEach(p -> System.out.println(" - ID: " + p.getProductID() + " | Tên: " + p.getProductName()));
 
-            // Thêm test câu hỏi và quiz mới
-            addTestQuestion(quizzes.get(0));
-            addNewQuiz(quizzes);
+            // Test validate input
+            System.out.println("\nTest Validate Input - companyName rỗng:");
+            List<Product> emptyList = dao.listProductsBySupplier("", 1, 5);
+            System.out.println(" -> Kết quả: " + (emptyList.isEmpty() ? "Trả về danh sách rỗng ✓" : "Có lỗi"));
 
-            // Ghi lại file
-            Util.writeToFile(quizzes, dataFile);
-            List<Quiz> listFromFile = Util.readQuizFromFile(dataFile);
-            results.afterQuestionCount = listFromFile.get(0).getQuestions().size();
+            System.out.println("\nTest Validate Input - page < 1:");
+            List<Product> invalidPage = dao.listProductsBySupplier(testCompanyName, 0, 5);
+            System.out.println(" -> Kết quả: " + (invalidPage.isEmpty() ? "Trả về danh sách rỗng ✓" : "Có lỗi"));
 
-            // In kết quả
-            printResults(results, listFromFile);
+            // b) Test updateSupplier
+            System.out.println("\n--- Test b) Update Supplier ---");
+            String testSupplierID = "S006";
+            System.out.println("Cập nhật Nhà cung cấp có ID: " + testSupplierID);
+            Supplier supplierToUpdate = new Supplier();
+            supplierToUpdate.setSuppierID(testSupplierID);
+            supplierToUpdate.setCompanyName("Công ty Đã Cập Nhật");
+            supplierToUpdate.setContactName("Người Liên Hệ Mới");
+            supplierToUpdate.setCountry("Vietnam");
 
-        } catch (RuntimeException e) {
-            System.out.println("Loi khi thao tac voi file data/quizzes.json: " + e.getMessage());
+            boolean isUpdated = dao.updateSupplier(supplierToUpdate);
+            System.out.println(" -> Kết quả: " + (isUpdated ? "Thành công ✓" : "Thất bại"));
+
+            // Test validate
+            System.out.println("\nTest Validate - supplier null:");
+            boolean nullResult = dao.updateSupplier(null);
+            System.out.println(" -> Kết quả: " + (nullResult ? "Lỗi" : "Trả về false ✓"));
+
+            System.out.println("\nTest Validate - SupplierID rỗng:");
+            Supplier invalidSupplier = new Supplier();
+            invalidSupplier.setSuppierID("");
+            invalidSupplier.setCompanyName("Test");
+            boolean emptyIDResult = dao.updateSupplier(invalidSupplier);
+            System.out.println(" -> Kết quả: " + (emptyIDResult ? "Lỗi" : "Trả về false ✓"));
+
+            // c) Test calculateTotalOrder
+            System.out.println("\n--- Test c) Calculate Total Order ---");
+            String testOrderID = "O001";
+            System.out.println("Tính tổng tiền đơn hàng có ID: " + testOrderID);
+            double total = dao.calculateTotalOrder(testOrderID);
+            System.out.println(" -> Tổng tiền: " + total);
+
+            // Test các order ID khác
+            System.out.println("\nTính tổng tiền đơn hàng có ID: O002");
+            double total2 = dao.calculateTotalOrder("O002");
+            System.out.println(" -> Tổng tiền: " + total2);
+
+            // Test validate
+            System.out.println("\nTest Validate - orderID null:");
+            double nullOrderTotal = dao.calculateTotalOrder(null);
+            System.out.println(" -> Kết quả: " + (nullOrderTotal == 0.0 ? "Trả về 0.0 ✓" : "Có lỗi"));
+
+            System.out.println("\nTest Validate - orderID rỗng:");
+            double emptyOrderTotal = dao.calculateTotalOrder("");
+            System.out.println(" -> Kết quả: " + (emptyOrderTotal == 0.0 ? "Trả về 0.0 ✓" : "Có lỗi"));
+
+            System.out.println("\n=== KẾT THÚC TEST ===");
+
+        } catch (Exception e) {
+            System.err.println("Lỗi hệ thống: " + e.getMessage());
+            e.printStackTrace();
         }
-    }
-
-    /**
-     * Test tất cả các hàm convert JsonObject <-> Entity
-     */
-    private static TestResults testConversionMethods(List<Quiz> quizzes) {
-        Quiz firstQuiz = quizzes.get(0);
-        Category category = firstQuiz.getCategory();
-        Question firstQuestion = (Question) firstQuiz.getQuestions().get(0);
-
-        TestResults results = new TestResults();
-        results.categoryJson = Util.fromCategorytoJsonObject(category);
-        results.questionJson = Util.fromCQuestionToJsonObject(firstQuestion);
-        results.quizJson = Util.fromQuizToJsonObject(firstQuiz);
-
-        results.categoryFromJson = Util.toCategory(results.categoryJson);
-        results.questionFromJson = Util.toQuestion(results.questionJson);
-        results.quizFromJson = Util.toQuiz(results.quizJson);
-
-        results.quizArray = Util.fromQuizsToJsonArray(quizzes);
-        results.listFromArray = Util.quizListFromJsonArray(results.quizArray);
-
-        return results;
-    }
-
-    /**
-     * Thêm test câu hỏi vào quiz đầu tiên (idempotent)
-     */
-    private static void addTestQuestion(Quiz quiz) {
-        String testQuestionId = "Q-ADD-TEST";
-        List<Question> questions = new ArrayList<>();
-
-        // Kiểm tra câu hỏi đã tồn tại chưa
-        boolean exists = false;
-        for (Object q : quiz.getQuestions()) {
-            Question question = (Question) q;
-            questions.add(question);
-            if (testQuestionId.equals(question.getQuestionId())) {
-                exists = true;
-            }
-        }
-
-        // Thêm câu hỏi test nếu chưa tồn tại
-        if (!exists) {
-            Question addedQuestion = Question.builder()
-                    .questionId(testQuestionId)
-                    .text("Test ghi them cau hoi vao data/quizzes.json")
-                    .options(List.of("A", "B", "C", "D"))
-                    .correctAnswer("A")
-                    .build();
-            questions.add(addedQuestion);
-            quiz.setQuestions(questions);
-        }
-    }
-
-    /**
-     * Thêm quiz mới vào danh sách (Web Development)
-     */
-    private static void addNewQuiz(List<Quiz> quizzes) {
-        Category newCategory = Category.builder()
-                .categoryId("C004")
-                .name("Web Development")
-                .build();
-
-        List<Question> newQuizQuestions = new ArrayList<>();
-        newQuizQuestions.add(Question.builder()
-                .questionId("Q015")
-                .text("What does HTML stand for?")
-                .options(List.of("Hyper Text Markup Language", "High Tech Modern Language", "Home Tool Mark Language", "Hyperlinks and Text Markup Language"))
-                .correctAnswer("Hyper Text Markup Language")
-                .build());
-
-        newQuizQuestions.add(Question.builder()
-                .questionId("Q016")
-                .text("Which CSS property is used to set the text color?")
-                .options(List.of("font-color", "text-color", "color", "text-style"))
-                .correctAnswer("color")
-                .build());
-
-        Quiz newQuiz = Quiz.builder()
-                .quizId("quiz-004")
-                .name("Web Development Basics")
-                .score(100)
-                .questions(newQuizQuestions)
-                .category(newCategory)
-                .build();
-
-        quizzes.add(newQuiz);
-    }
-
-    /**
-     * In kết quả test
-     */
-    private static void printResults(TestResults results, List<Quiz> listFromFile) {
-        System.out.println("=== Test cac ham Util voi data/quizzes.json ===");
-        System.out.println("fromCategorytoJsonObject: " + results.categoryJson);
-        System.out.println("fromCQuestionToJsonObject: " + results.questionJson);
-        System.out.println("fromQuizToJsonObject: " + results.quizJson);
-        System.out.println("toCategory: " + results.categoryFromJson);
-        System.out.println("toQuestion: " + results.questionFromJson);
-        System.out.println("toQuiz: " + results.quizFromJson);
-        System.out.println("fromQuizsToJsonArray size: " + results.quizArray.size());
-        System.out.println("quizListFromJsonArray size: " + results.listFromArray.size());
-        System.out.println("readQuizFromFile(data/quizzes.json) size: " + listFromFile.size());
-        System.out.println("So quiz sau khi them quiz moi: " + listFromFile.size());
     }
 }

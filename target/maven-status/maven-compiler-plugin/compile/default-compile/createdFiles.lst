@@ -1,0 +1,9 @@
+entity\Category.class
+entity\Question$QuestionBuilder.class
+entity\Category$CategoryBuilder.class
+entity\Quiz$QuizBuilder.class
+main\Main$TestResults.class
+entity\Question.class
+util\Util.class
+main\Main.class
+entity\Quiz.class
