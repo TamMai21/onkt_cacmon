@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thêm Vé - Quản Lý Vé Sự Kiện</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+    <div class="container py-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card shadow-lg">
+                    <div class="card-body">
+                        <h1 class="card-title mb-4">🎫 Thêm Vé Mới</h1>
+
+                        <% if (errors && errors.length> 0) { %>
+                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                <strong>❌ Có lỗi:</strong>
+                                <ul class="mb-0 mt-2">
+                                    <% errors.forEach(error=> { %>
+                                        <li>
+                                            <%= error %>
+                                        </li>
+                                        <% }) %>
+                                </ul>
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                            <% } %>
+
+                                <form action="/add" method="POST" enctype="multipart/form-data">
+                                    <div class="mb-3">
+                                        <label for="ticketId" class="form-label">Mã vé *</label>
+                                        <input type="text" class="form-control" id="ticketId" name="ticketId"
+                                            value="<%= oldData.ticketId || '' %>" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="eventName" class="form-label">Tên sự kiện *</label>
+                                        <input type="text" class="form-control" id="eventName" name="eventName"
+                                            value="<%= oldData.eventName || '' %>" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="holderName" class="form-label">Chủ sự kiện *</label>
+                                        <input type="text" class="form-control" id="holderName" name="holderName"
+                                            value="<%= oldData.holderName || '' %>" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="category" class="form-label">Loại vé *</label>
+                                        <select class="form-select" id="category" name="category" required>
+                                            <option value="">-- Chọn loại --</option>
+                                            <option value="Standard" <%=oldData.category==='Standard' ? 'selected' : ''
+                                                %>>Standard</option>
+                                            <option value="VIP" <%=oldData.category==='VIP' ? 'selected' : '' %>>VIP
+                                            </option>
+                                            <option value="VVIP" <%=oldData.category==='VVIP' ? 'selected' : '' %>>VVIP
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="pricePerTicket" class="form-label">Giá vé (đ) *</label>
+                                        <input type="number" class="form-control" id="pricePerTicket"
+                                            name="pricePerTicket" value="<%= oldData.pricePerTicket || '' %>" min="0"
+                                            step="1000" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="quantity" class="form-label">Số lượng *</label>
+                                        <input type="number" class="form-control" id="quantity" name="quantity"
+                                            value="<%= oldData.quantity || '' %>" min="0" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="status" class="form-label">Trạng thái *</label>
+                                        <select class="form-select" id="status" name="status" required>
+                                            <option value="">-- Chọn trạng thái --</option>
+                                            <option value="Upcoming" <%=oldData.status==='Upcoming' ? 'selected' : '' %>
+                                                >Sắp diễn ra</option>
+                                            <option value="Sold" <%=oldData.status==='Sold' ? 'selected' : '' %>>Đã bán
+                                                hết</option>
+                                            <option value="Cancelled" <%=oldData.status==='Cancelled' ? 'selected' : ''
+                                                %>>Đã hủy</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="image" class="form-label">Ảnh vé</label>
+                                        <input type="file" class="form-control" id="image" name="image"
+                                            accept="image/*">
+                                    </div>
+
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary">✅ Thêm vé</button>
+                                        <a href="/" class="btn btn-secondary">❌ Hủy</a>
+                                    </div>
+                                </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>
